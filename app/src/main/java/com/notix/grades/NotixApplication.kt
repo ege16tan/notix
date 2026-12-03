@@ -1,9 +1,7 @@
 package com.notix.grades
 
 import android.app.Application
-import com.notix.grades.data.NotixRepository
-import com.notix.grades.data.local.NotixDatabase
 
 class NotixApplication : Application() {
-    val repository by lazy { NotixRepository(NotixDatabase.create(this).dao()) }
+    val repository by lazy { com.notix.grades.data.NotixRepository(com.notix.grades.data.local.NotixDatabase.create(this).dao()) }
 }

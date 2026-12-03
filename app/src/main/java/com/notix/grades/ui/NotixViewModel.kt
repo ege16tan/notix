@@ -47,7 +47,7 @@ class NotixViewModel(private val repository: NotixRepository) : ViewModel() {
     private fun launch(block: suspend () -> Unit) = viewModelScope.launch { runCatching { block() }.onFailure { /* Preserve usable UI; errors are surfaced in screen dialogs. */ } }
 
     companion object {
-        fun factory(app: NotixApplication) = object : ViewModelProvider.Factory {
+        fun factory(app: NotixApplication) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = NotixViewModel(app.repository) as T
         }
