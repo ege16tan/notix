@@ -24,10 +24,10 @@ data class NotixUiState(
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class NotixViewModel(private val repository: NotixRepository) : ViewModel() {
+class NotixViewModel(private val repository: NotixRepository, private val settings: com.notix.grades.data.SettingsRepository) : ViewModel() {
     private val selectedSubject = MutableStateFlow<Long?>(null)
     private val selectedType = MutableStateFlow<GradeType?>(null)
-    private val showPoints = MutableStateFlow(true)
+    private val showPoints = settings.showPoints
     private val grades = selectedSubject.flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.grades(id) }
     val state: StateFlow<NotixUiState> = combine(repository.subjects, repository.teachers, grades, selectedType, showPoints) { subjects, teachers, grades, type, points ->
         NotixUiState(subjects, teachers, grades, false, points, type)
@@ -35,7 +35,7 @@ class NotixViewModel(private val repository: NotixRepository) : ViewModel() {
 
     fun selectSubject(id: Long?) { selectedSubject.value = id; selectedType.value = null }
     fun selectType(type: GradeType?) { selectedType.value = type }
-    fun toggleDisplay() { showPoints.value = !showPoints.value }
+    fun toggleDisplay() = viewModelScope.launch { settings.setShowPoints(!state.value.showPoints) }
     fun saveTeacher(id: Long, name: String, abbreviation: String, note: String) = launch { repository.saveTeacher(Teacher(id, name, abbreviation, note)) }
     fun deleteTeacher(id: Long) = launch { repository.deleteTeacher(id) }
     fun saveSubject(id: Long, name: String, abbreviation: String, color: SubjectColor, teacherIds: List<Long>) = launch { repository.saveSubject(Subject(id, name, abbreviation, color), teacherIds) }
@@ -49,7 +49,7 @@ class NotixViewModel(private val repository: NotixRepository) : ViewModel() {
     companion object {
         fun factory(app: NotixApplication) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = NotixViewModel(app.repository) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = NotixViewModel(app.repository, app.settings) as T
         }
     }
 }

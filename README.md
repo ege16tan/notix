@@ -14,3 +14,5 @@ Voraussetzungen: Android SDK 37 und JDK 17 oder neuer.
 ```
 
 Die APK liegt anschließend unter `app/build/outputs/apk/debug/app-debug.apk`.
+
+Die geplante Weiterentwicklung für BW- und Berufsschulnoten steht in [ROADMAP.md](ROADMAP.md).
