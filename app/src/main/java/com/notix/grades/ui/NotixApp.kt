@@ -1,0 +1,163 @@
+package com.notix.grades.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.notix.grades.domain.model.GradeType
+import com.notix.grades.domain.model.Subject
+import com.notix.grades.domain.model.SubjectColor
+import java.time.LocalDate
+
+private sealed interface Screen {
+    data object Dashboard : Screen
+    data class SubjectDetail(val id: Long) : Screen
+    data object Teachers : Screen
+}
+
+@Composable
+fun NotixApp(viewModel: NotixViewModel) {
+    val state by viewModel.state.collectAsState()
+    var screen by remember { mutableStateOf<Screen>(Screen.Dashboard) }
+    when (val current = screen) {
+        Screen.Dashboard -> DashboardScreen(state, viewModel, { screen = Screen.SubjectDetail(it) }, { screen = Screen.Teachers })
+        is Screen.SubjectDetail -> SubjectDetailScreen(current.id, state, viewModel) { screen = Screen.Dashboard }
+        Screen.Teachers -> TeachersScreen(state, viewModel) { screen = Screen.Dashboard }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DashboardScreen(state: NotixUiState, vm: NotixViewModel, openSubject: (Long) -> Unit, openTeachers: () -> Unit) {
+    var subjectDialog by remember { mutableStateOf(false) }
+    var teacherDialog by remember { mutableStateOf(false) }
+    Scaffold(topBar = { TopAppBar(title = { Text("Notix", fontWeight = FontWeight.Bold) }, actions = { IconButton(onClick = openTeachers) { Icon(Icons.Default.People, "Lehrer") }; IconButton(onClick = { vm.toggleDisplay() }) { Icon(Icons.Default.Settings, "Anzeige") } }) }, floatingActionButton = { ExtendedFloatingActionButton(onClick = { subjectDialog = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Fach hinzufügen") }) }) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { AverageHero(state.average, state.subjects.size) }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AssistChip(onClick = { subjectDialog = true }, label = { Text("+ Fach") }); AssistChip(onClick = { teacherDialog = true }, label = { Text("+ Lehrer") }) } }
+            if (state.subjects.isEmpty()) item { EmptyState("Noch keine Fächer", "Lege dein erstes Fach an, um Noten zu sammeln.") }
+            items(state.subjects, key = { it.id }) { subject -> SubjectCard(subject, openSubject) }
+            item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+    if (subjectDialog) SubjectEditor(null, state.teachers, { name, abbr, color, teachers -> vm.saveSubject(0, name, abbr, color, teachers); subjectDialog = false }, { subjectDialog = false })
+    if (teacherDialog) TeacherEditor({ name, abbr, note -> vm.saveTeacher(0, name, abbr, note); teacherDialog = false }, { teacherDialog = false })
+}
+
+@Composable
+private fun AverageHero(average: Double?, count: Int) {
+    Card(shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))).padding(24.dp)) {
+            Column { Text("Gesamtdurchschnitt", style = MaterialTheme.typography.titleMedium); Text(average?.let { "%.2f Punkte".format(it) } ?: "—", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold); Text(if (count == 0) "Starte mit deinem ersten Fach" else "$count Fächer", style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+@Composable
+private fun SubjectCard(subject: Subject, open: (Long) -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable { open(subject.id) }, shape = RoundedCornerShape(22.dp)) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(subject.color.color))
+            Column(Modifier.weight(1f).padding(start = 14.dp)) { Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(subject.teachers.joinToString { it.abbreviation.ifBlank { it.name } }.ifBlank { "Keine Lehrkraft" }, style = MaterialTheme.typography.bodySmall) }
+            Text(subject.average?.let { "%.2f".format(it) } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewModel, back: () -> Unit) {
+    val subject = state.subjects.firstOrNull { it.id == id }
+    var gradeDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(id) { vm.selectSubject(id) }
+    Scaffold(topBar = { TopAppBar(title = { Text(subject?.name ?: "Fach") }, navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }, actions = { IconButton(onClick = { vm.deleteSubject(id); back() }) { Icon(Icons.Default.Delete, "Löschen") } }) }, floatingActionButton = { FloatingActionButton(onClick = { gradeDialog = true }) { Icon(Icons.Default.Add, "Note hinzufügen") } }) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+            Text(subject?.average?.let { "Durchschnitt: %.2f Punkte".format(it) } ?: "Noch keine Noten", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(selected = state.selectedType == null, onClick = { vm.selectType(null) }, label = { Text("Alle") }); GradeType.entries.forEach { type -> FilterChip(selected = state.selectedType == type, onClick = { vm.selectType(type) }, label = { Text(type.label) }) } }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) { items(state.visibleGrades, key = { it.id }) { grade -> Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(grade.description.ifBlank { grade.type.label }, fontWeight = FontWeight.SemiBold); Text("${grade.date} · ${grade.type.label}", style = MaterialTheme.typography.bodySmall) }; Text("${grade.level.displayName}  ${grade.points}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); IconButton(onClick = { vm.deleteGrade(grade.id) }) { Icon(Icons.Default.Delete, "Löschen") } } } } }
+        }
+    }
+    if (gradeDialog) GradeEditor(id, { points, type, weight, date, desc -> vm.saveGrade(0, id, points, type, weight, date, desc); gradeDialog = false }, { gradeDialog = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TeachersScreen(state: NotixUiState, vm: NotixViewModel, back: () -> Unit) {
+    var editor by remember { mutableStateOf(false) }
+    Scaffold(topBar = { TopAppBar(title = { Text("Lehrer") }, navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }) }, floatingActionButton = { FloatingActionButton(onClick = { editor = true }) { Icon(Icons.Default.Add, "Lehrer hinzufügen") } }) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(state.teachers, key = { it.id }) { teacher -> Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(teacher.name, fontWeight = FontWeight.SemiBold); Text(teacher.abbreviation + if (teacher.note.isBlank()) "" else " · ${teacher.note}", style = MaterialTheme.typography.bodySmall) }; IconButton(onClick = { vm.deleteTeacher(teacher.id) }) { Icon(Icons.Default.Delete, "Löschen") } } } } }
+    }
+    if (editor) TeacherEditor({ name, abbr, note -> vm.saveTeacher(0, name, abbr, note); editor = false }, { editor = false })
+}
+
+@Composable
+private fun EmptyState(title: String, message: String) { Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Column(Modifier.padding(24.dp)) { Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(message, style = MaterialTheme.typography.bodyMedium) } } }
+
+@Composable
+private fun TeacherEditor(save: (String, String, String) -> Unit, close: () -> Unit) {
+    var name by remember { mutableStateOf("") }; var abbr by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = close, title = { Text("Lehrer hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(name, { name = it }, label = { Text("Name") }); OutlinedTextField(abbr, { abbr = it }, label = { Text("Kürzel") }); OutlinedTextField(note, { note = it }, label = { Text("Notiz / Raum") }) } }, confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { save(name, abbr, note) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
+}
+
+@Composable
+private fun SubjectEditor(current: Subject?, teachers: List<com.notix.grades.domain.model.Teacher>, save: (String, String, SubjectColor, List<Long>) -> Unit, close: () -> Unit) {
+    var name by remember { mutableStateOf(current?.name ?: "") }; var abbr by remember { mutableStateOf(current?.abbreviation ?: "") }; var color by remember { mutableStateOf(current?.color ?: SubjectColor.BLUE) }; var selected by remember { mutableStateOf(emptySet<Long>()) }
+    AlertDialog(onDismissRequest = close, title = { Text("Fach hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(name, { name = it }, label = { Text("Fachname") }); OutlinedTextField(abbr, { abbr = it }, label = { Text("Kürzel") }); Text("Farbe", style = MaterialTheme.typography.labelLarge); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SubjectColor.entries.take(6).forEach { c -> FilterChip(selected = color == c, onClick = { color = c }, label = { Text(c.label) }) } }; if (teachers.isNotEmpty()) { Text("Lehrkräfte", style = MaterialTheme.typography.labelLarge); teachers.forEach { teacher -> FilterChip(selected = teacher.id in selected, onClick = { selected = if (teacher.id in selected) selected - teacher.id else selected + teacher.id }, label = { Text(teacher.abbreviation.ifBlank { teacher.name }) }) } } } }, confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { save(name, abbr, color, selected.toList()) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
+}
+
+@Composable
+private fun GradeEditor(subjectId: Long, save: (Int, GradeType, Float, String, String) -> Unit, close: () -> Unit) {
+    var points by remember { mutableStateOf(10f) }; var type by remember { mutableStateOf(GradeType.EXAM) }; var weight by remember { mutableStateOf("1.0") }; var description by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = close, title = { Text("Note hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("${points.toInt()} Punkte · ${com.notix.grades.domain.model.GradeLevel.fromPoints(points.toInt()).displayName}", style = MaterialTheme.typography.titleMedium); androidx.compose.material3.Slider(points, { points = it }, valueRange = 0f..15f, steps = 14); Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { GradeType.entries.forEach { candidate -> FilterChip(selected = type == candidate, onClick = { type = candidate }, label = { Text(candidate.label) }) } }; OutlinedTextField(weight, { weight = it }, label = { Text("Gewicht") }); OutlinedTextField(description, { description = it }, label = { Text("Beschreibung") }) } }, confirmButton = { TextButton(onClick = { save(points.toInt(), type, weight.toFloatOrNull() ?: 1f, LocalDate.now().toString(), description) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
+}
