@@ -76,11 +76,11 @@ SchoolYear
 
 ### P1 – Berufsschule BW
 
-- [ ] Profil „Berufsschule Baden-Württemberg"
+- [x] Berechnungsprofil-Grundlage „Berufsschule Baden-Württemberg"
 - [ ] Lernfelder und Kompetenzbereiche
 - [ ] Berufsfachliche Kompetenz, Projektkompetenz und Wirtschaftskompetenz
 - [ ] Klassenarbeit, Kompetenzfeststellung, Projekt, mündliche Leistung, Prüfung und Praxis
-- [ ] Anmeldenote, Prüfungsnote und Endnote getrennt speichern
+- [x] Anmeldenote, Prüfungsnote und Endnote getrennt berechnen
 - [x] Jahreszeugnis und Halbjahreszeugnis als Zeiträume vorbereiten
 - [ ] Pflichtbereich, Wahlpflichtbereich, Zusatzqualifikation und Religion getrennt ausweisen
 - [ ] Regeln pro Ausbildungsberuf anpassbar machen
