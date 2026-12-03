@@ -7,11 +7,38 @@ enum class GradeType(val label: String) {
     EXAM("Klausur"), ORAL("Mündlich"), PRACTICAL("Praktisch"), TEST("Test"), OTHER("Sonstiges")
 }
 
+enum class GradeTendency(val symbol: String) {
+    PLUS("+"), NONE(""), MINUS("−")
+}
+
+enum class GradeScale(val label: String) {
+    GERMAN("Note 1–6"), POINTS("Punkte 0–15")
+}
+
+enum class RoundingRule(val label: String) {
+    HALF_UP("Bei 0,5 aufrunden"), TRUNCATE("Nach der ersten Dezimalstelle abschneiden"), WHOLE_GRADE("Auf ganze Zeugnisnote runden")
+}
+
+enum class PeriodType(val label: String) {
+    SCHOOL_YEAR("Schuljahr"), SEMESTER("Halbjahr"), EXAM_PHASE("Abschlusszeitraum")
+}
+
+data class Period(
+    val id: Long = 0,
+    val name: String,
+    val schoolYear: String,
+    val type: PeriodType = PeriodType.SCHOOL_YEAR,
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val isActive: Boolean = true,
+    val isClosed: Boolean = false
+)
+
 /** The German 19-step upper-secondary scale mapped to the 0–15 point system. */
 enum class GradeLevel(val points: Int, val displayName: String) {
     P1(15, "1+"), P2(14, "1"), P3(13, "1−"), P4(12, "2+"), P5(11, "2"), P6(10, "2−"),
     P7(9, "3+"), P8(8, "3"), P9(7, "3−"), P10(6, "4+"), P11(5, "4"), P12(4, "4−"),
-    P13(3, "5+"), P14(2, "5"), P15(1, "5−"), P16(0, "6−"),
+    P13(3, "5+"), P14(2, "5"), P15(1, "5−"), P16(0, "6"),
     ;
 
     companion object {
@@ -37,7 +64,8 @@ data class Subject(
     val color: SubjectColor = SubjectColor.BLUE,
     val teachers: List<Teacher> = emptyList(),
     val average: Double? = null,
-    val gradeCount: Int = 0
+    val gradeCount: Int = 0,
+    val periodId: Long? = null
 )
 data class Grade(
     val id: Long = 0,
@@ -46,7 +74,8 @@ data class Grade(
     val type: GradeType = GradeType.OTHER,
     val weight: Float = 1f,
     val date: String,
-    val description: String = ""
+    val description: String = "",
+    val gradeValue: Double? = null
 ) {
     val level: GradeLevel get() = GradeLevel.fromPoints(points)
 }

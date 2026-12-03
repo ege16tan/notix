@@ -18,7 +18,20 @@ data class SubjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val abbreviation: String,
-    val colorArgb: Long
+    val colorArgb: Long,
+    val periodId: Long? = null
+)
+
+@Entity(tableName = "periods", indices = [Index("schoolYear"), Index("isActive")])
+data class PeriodEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val schoolYear: String,
+    val type: String,
+    val startDate: String?,
+    val endDate: String?,
+    val isActive: Boolean,
+    val isClosed: Boolean
 )
 
 @Entity(
@@ -33,7 +46,8 @@ data class GradeEntity(
     val type: String,
     val weight: Float,
     val date: String,
-    val description: String
+    val description: String,
+    val gradeValue: Double? = null
 )
 
 @Entity(

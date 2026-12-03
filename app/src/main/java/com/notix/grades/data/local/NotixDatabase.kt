@@ -8,6 +8,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +19,7 @@ data class SubjectTeachersRow(
     val name: String,
     val abbreviation: String,
     val colorArgb: Long,
+    val periodId: Long?,
     val teacherId: Long?,
     val teacherName: String?,
     val teacherAbbreviation: String?,
@@ -27,6 +30,21 @@ data class SubjectTeachersRow(
 
 @Dao
 interface NotixDao {
+    @Query("SELECT * FROM periods ORDER BY isActive DESC, schoolYear DESC, id DESC")
+    fun observePeriods(): Flow<List<PeriodEntity>>
+
+    @Query("SELECT id FROM periods WHERE isActive = 1 ORDER BY id LIMIT 1")
+    suspend fun getActivePeriodId(): Long?
+
+    @Query("SELECT COUNT(*) FROM periods")
+    suspend fun countPeriods(): Int
+
+    @Upsert suspend fun upsertPeriod(period: PeriodEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPeriod(period: PeriodEntity): Long
+    @Query("UPDATE periods SET isActive = 0 WHERE id != :id") suspend fun deactivateOtherPeriods(id: Long)
+    @Query("UPDATE periods SET isActive = 1 WHERE id = :id") suspend fun activatePeriod(id: Long)
+
     @Query("SELECT t.id, t.name, t.abbreviation, t.note FROM teachers t ORDER BY t.name COLLATE NOCASE")
     fun observeTeachers(): Flow<List<TeacherEntity>>
 
@@ -36,7 +54,7 @@ interface NotixDao {
     @Upsert suspend fun upsertTeacher(teacher: TeacherEntity)
     @Query("DELETE FROM teachers WHERE id = :id") suspend fun deleteTeacher(id: Long)
 
-    @Query("SELECT s.id AS subjectId, s.name, s.abbreviation, s.colorArgb, t.id AS teacherId, t.name AS teacherName, t.abbreviation AS teacherAbbreviation, t.note AS teacherNote, CASE WHEN SUM(g.weight) > 0 THEN SUM(g.points * g.weight) / SUM(g.weight) ELSE NULL END AS average, COUNT(g.id) AS gradeCount FROM subjects s LEFT JOIN subject_teacher st ON st.subjectId = s.id LEFT JOIN teachers t ON t.id = st.teacherId LEFT JOIN grades g ON g.subjectId = s.id GROUP BY s.id, t.id ORDER BY s.name COLLATE NOCASE")
+    @Query("SELECT s.id AS subjectId, s.name, s.abbreviation, s.colorArgb, s.periodId, t.id AS teacherId, t.name AS teacherName, t.abbreviation AS teacherAbbreviation, t.note AS teacherNote, CASE WHEN SUM(g.weight) > 0 THEN SUM(g.points * g.weight) / SUM(g.weight) ELSE NULL END AS average, COUNT(g.id) AS gradeCount FROM subjects s LEFT JOIN subject_teacher st ON st.subjectId = s.id LEFT JOIN teachers t ON t.id = st.teacherId LEFT JOIN grades g ON g.subjectId = s.id GROUP BY s.id, t.id ORDER BY s.name COLLATE NOCASE")
     fun observeSubjectRows(): Flow<List<SubjectTeachersRow>>
 
     @Query("SELECT * FROM subjects WHERE id = :id") suspend fun getSubject(id: Long): SubjectEntity?
@@ -57,11 +75,30 @@ interface NotixDao {
     }
 }
 
-@Database(entities = [TeacherEntity::class, SubjectEntity::class, GradeEntity::class, SubjectTeacherCrossRef::class], version = 1, exportSchema = true)
+@Database(entities = [TeacherEntity::class, SubjectEntity::class, GradeEntity::class, SubjectTeacherCrossRef::class, PeriodEntity::class], version = 3, exportSchema = true)
 abstract class NotixDatabase : RoomDatabase() {
     abstract fun dao(): NotixDao
 
     companion object {
-        fun create(context: Context): NotixDatabase = Room.databaseBuilder(context, NotixDatabase::class.java, "notix.db").build()
+        fun create(context: Context): NotixDatabase = Room.databaseBuilder(context, NotixDatabase::class.java, "notix.db")
+            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_2_3)
+            .build()
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS periods (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, schoolYear TEXT NOT NULL, type TEXT NOT NULL, startDate TEXT, endDate TEXT, isActive INTEGER NOT NULL, isClosed INTEGER NOT NULL)")
+                db.execSQL("INSERT INTO periods (name, schoolYear, type, startDate, endDate, isActive, isClosed) VALUES ('Schuljahr', '2026/27', 'SCHOOL_YEAR', NULL, NULL, 1, 0)")
+                db.execSQL("ALTER TABLE subjects ADD COLUMN periodId INTEGER")
+                db.execSQL("UPDATE subjects SET periodId = (SELECT id FROM periods ORDER BY id LIMIT 1)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_subjects_periodId ON subjects(periodId)")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE grades ADD COLUMN gradeValue REAL")
+            }
+        }
     }
 }

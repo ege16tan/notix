@@ -65,25 +65,25 @@ SchoolYear
 
 ### P0 – schnell und standardmäßig
 
-- Anzeigeeinstellung für Note oder Punkte dauerhaft speichern
-- Schuljahr und Halbjahr als Zeitraum anlegen
-- Fächer, Lehrkräfte und Noten im aktiven Zeitraum filtern
-- Prüfungsarten mit frei wählbarem Faktor speichern
-- Berechnung im Detail anzeigen: Werte, Faktoren und Ergebnis
-- deutsche Noten 1–6 mit Dezimalwerten und Plus-/Minus-Tendenzen
+- [x] Anzeigeeinstellung für Note oder Punkte dauerhaft speichern
+- [x] Schuljahr und Halbjahr als Zeitraum anlegen
+- [x] Fächer, Lehrkräfte und Noten im aktiven Zeitraum filtern
+- [x] Prüfungsarten mit frei wählbarem Faktor speichern
+- [ ] Berechnung im Detail anzeigen: Werte, Faktoren und Ergebnis
+- [x] deutsche Noten 1–6 mit Dezimalwerten und Plus-/Minus-Tendenzen
 - leere, fehlerhafte und abgeschlossene Zeiträume sauber behandeln
 - lokale JSON-Sicherung und Wiederherstellung
 
 ### P1 – Berufsschule BW
 
-- Profil „Berufsschule Baden-Württemberg“
-- Lernfelder und Kompetenzbereiche
-- Berufsfachliche Kompetenz, Projektkompetenz und Wirtschaftskompetenz
-- Klassenarbeit, Kompetenzfeststellung, Projekt, mündliche Leistung, Prüfung und Praxis
-- Anmeldenote, Prüfungsnote und Endnote getrennt speichern
-- Jahreszeugnis und Halbjahreszeugnis abbilden
-- Pflichtbereich, Wahlpflichtbereich, Zusatzqualifikation und Religion getrennt ausweisen
-- Regeln pro Ausbildungsberuf anpassbar machen
+- [ ] Profil „Berufsschule Baden-Württemberg"
+- [ ] Lernfelder und Kompetenzbereiche
+- [ ] Berufsfachliche Kompetenz, Projektkompetenz und Wirtschaftskompetenz
+- [ ] Klassenarbeit, Kompetenzfeststellung, Projekt, mündliche Leistung, Prüfung und Praxis
+- [ ] Anmeldenote, Prüfungsnote und Endnote getrennt speichern
+- [x] Jahreszeugnis und Halbjahreszeugnis als Zeiträume vorbereiten
+- [ ] Pflichtbereich, Wahlpflichtbereich, Zusatzqualifikation und Religion getrennt ausweisen
+- [ ] Regeln pro Ausbildungsberuf anpassbar machen
 
 ### P2 – hilfreiche Auswertung
 
