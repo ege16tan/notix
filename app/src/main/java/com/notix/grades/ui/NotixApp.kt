@@ -2,6 +2,7 @@ package com.notix.grades.ui
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -138,6 +140,8 @@ private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewMode
     val subject = state.subjects.firstOrNull { it.id == id }
     var gradeDialog by remember { mutableStateOf(false) }
     var calculationDialog by remember { mutableStateOf(false) }
+    var targetDialog by remember { mutableStateOf(false) }
+    var targetText by remember { mutableStateOf("10") }
     LaunchedEffect(id) { vm.selectSubject(id) }
     Scaffold(topBar = { TopAppBar(title = { Text(subject?.name ?: "Fach") }, navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }, actions = { IconButton(onClick = { vm.deleteSubject(id); back() }) { Icon(Icons.Default.Delete, "Löschen") } }) }, floatingActionButton = { FloatingActionButton(onClick = { gradeDialog = true }) { Icon(Icons.Default.Add, "Note hinzufügen") } }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
@@ -145,12 +149,51 @@ private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewMode
                 Text(subject?.average?.let { if (state.showPoints) "Durchschnitt: %.2f Punkte".format(it) else "Durchschnitt: Note %.1f".format(BwGradeCalculator.pointsToGermanGrade(it)) } ?: "Noch keine Noten", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(vertical = 18.dp))
                 TextButton(onClick = { calculationDialog = true }) { Text("Berechnung") }
             }
+            subject?.let { metadata ->
+                if (metadata.learningField.isNotBlank() || metadata.competenceArea.isNotBlank()) {
+                    Text(listOf(metadata.learningField.takeIf { it.isNotBlank() }?.let { "Lernfeld: $it" }, metadata.competenceArea.takeIf { it.isNotBlank() }?.let { "Kompetenz: $it" }).filterNotNull().joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                OutlinedButton(onClick = { targetDialog = true }) { Text("Ziel berechnen") }
+            }
+            TrendChart(state.visibleGrades)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(selected = state.selectedType == null, onClick = { vm.selectType(null) }, label = { Text("Alle") }); GradeType.entries.forEach { type -> FilterChip(selected = state.selectedType == type, onClick = { vm.selectType(type) }, label = { Text(type.label) }) } }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) { items(state.visibleGrades, key = { it.id }) { grade -> Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(grade.description.ifBlank { grade.type.label }, fontWeight = FontWeight.SemiBold); Text("${grade.date} · ${grade.type.label}", style = MaterialTheme.typography.bodySmall) }; Text(if (state.showPoints) "${grade.points} P." else grade.gradeValue?.let { "%.1f".format(it) } ?: grade.level.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); IconButton(onClick = { vm.deleteGrade(grade.id) }) { Icon(Icons.Default.Delete, "Löschen") } } } } }
         }
     }
     if (gradeDialog) GradeEditor(id, state.showPoints, { points, type, weight, date, desc, gradeValue -> vm.saveGrade(0, id, points, type, weight, date, desc, gradeValue); gradeDialog = false }, { gradeDialog = false })
     if (calculationDialog) CalculationDialog(state.visibleGrades, { calculationDialog = false })
+    if (targetDialog) TargetDialog(state.visibleGrades, targetText, { targetText = it }, { targetDialog = false })
+}
+
+@Composable
+private fun TrendChart(grades: List<com.notix.grades.domain.model.Grade>) {
+    val values = grades.asReversed().map { it.points.toFloat() }
+    if (values.size < 2) return
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Verlauf", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Canvas(Modifier.fillMaxWidth().height(100.dp).padding(8.dp)) {
+                val max = 15f
+                val step = size.width / (values.size - 1).coerceAtLeast(1)
+                val points = values.mapIndexed { index, value -> androidx.compose.ui.geometry.Offset(index * step, size.height - (value / max * size.height)) }
+                for (index in 0 until points.lastIndex) drawLine(primary, points[index], points[index + 1], strokeWidth = 6f)
+                points.forEach { drawCircle(tertiary, 6f, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TargetDialog(grades: List<com.notix.grades.domain.model.Grade>, target: String, onTarget: (String) -> Unit, close: () -> Unit) {
+    val targetPoints = target.toDoubleOrNull()?.coerceIn(0.0, 15.0)
+    val weight = grades.sumOf { it.weight.toDouble() }
+    val current = grades.sumOf { it.points * it.weight.toDouble() }
+    val needed = if (weight > 0 && targetPoints != null) ((targetPoints * (weight + 1) - current)).coerceIn(0.0, 15.0) else null
+    AlertDialog(onDismissRequest = close, title = { Text("Zielwert") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(target, { onTarget(it) }, label = { Text("Zielpunkte (0–15)") }); Text(needed?.let { "Für die nächste Note brauchst du ungefähr %.1f Punkte.".format(it) } ?: "Gib ein gültiges Ziel ein.") } }, confirmButton = { TextButton(onClick = close) { Text("Schließen") } })
 }
 
 @Composable
