@@ -77,9 +77,9 @@ SchoolYear
 ### P1 – Berufsschule BW
 
 - [x] Berechnungsprofil-Grundlage „Berufsschule Baden-Württemberg"
-- [ ] Lernfelder und Kompetenzbereiche
-- [ ] Berufsfachliche Kompetenz, Projektkompetenz und Wirtschaftskompetenz
-- [ ] Klassenarbeit, Kompetenzfeststellung, Projekt, mündliche Leistung, Prüfung und Praxis
+- [x] Lernfelder und Kompetenzbereiche
+- [x] Berufsfachliche Kompetenz, Projektkompetenz und Wirtschaftskompetenz (als Kompetenzbereich auswählbar)
+- [x] Klassenarbeit, Kompetenzfeststellung, Projekt, mündliche Leistung, Prüfung und Praxis
 - [x] Anmeldenote, Prüfungsnote und Endnote getrennt berechnen
 - [x] Jahreszeugnis und Halbjahreszeugnis als Zeiträume vorbereiten
 - [ ] Pflichtbereich, Wahlpflichtbereich, Zusatzqualifikation und Religion getrennt ausweisen
@@ -87,9 +87,9 @@ SchoolYear
 
 ### P2 – hilfreiche Auswertung
 
-- Notenverlauf als Diagramm
-- Zielnote pro Fach und für den Gesamtschnitt
-- „Welche Note brauche ich?“
+- [x] Notenverlauf als Diagramm
+- [x] Zielnote pro Fach und für den Gesamtschnitt (Fachdialog)
+- [x] „Welche Note brauche ich?“
 - bestes und schwierigstes Fach
 - Warnung bei fehlenden oder zu wenigen Bewertungen
 - Vergleich nach Zeitraum
@@ -100,7 +100,7 @@ SchoolYear
 - Prüfungstermine und Erinnerungen
 - Stundenplan und Räume
 - Hausaufgaben und To-dos
-- [x] JSON-Export; PDF- und CSV-Export folgen
+- [x] JSON- und CSV-Export; PDF-Export folgt
 - verschlüsseltes Backup
 - optionaler Gerätewechsel ohne Konto
 - Widgets und Schnellzugriff zum Eintragen einer Note

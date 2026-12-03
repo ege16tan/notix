@@ -49,6 +49,17 @@ class NotixRepository(private val dao: NotixDao) {
         return root.toString(2)
     }
 
+    suspend fun exportCsv(): String {
+        val subjects = dao.getAllSubjects().associateBy { it.id }
+        val header = "Fach;Datum;Kategorie;Punkte;Deutschnote;Gewicht;Beschreibung"
+        val rows = dao.getAllGrades().map { grade ->
+            val subject = subjects[grade.subjectId]?.name.orEmpty()
+            listOf(subject, grade.date, grade.type, grade.points.toString(), grade.gradeValue?.toString().orEmpty(), grade.weight.toString(), grade.description)
+                .joinToString(";") { it.replace(";", ",").replace("\n", " ") }
+        }
+        return (listOf(header) + rows).joinToString("\n")
+    }
+
     private fun TeacherEntity.toDomain() = Teacher(id, name, abbreviation, note)
     private fun Teacher.toEntity() = TeacherEntity(id, name.trim(), abbreviation.trim(), note.trim())
     private fun Subject.toEntity() = SubjectEntity(id, name.trim(), abbreviation.trim(), color.argb, periodId, learningField.trim(), competenceArea.trim(), subjectWeight.coerceAtLeast(0.1f))

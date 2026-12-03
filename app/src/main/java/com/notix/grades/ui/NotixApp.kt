@@ -103,7 +103,7 @@ private fun DashboardScreen(state: NotixUiState, vm: NotixViewModel, openSubject
                 }
             }
             item { AverageHero(state.average, state.subjects.size, state.showPoints) }
-            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AssistChip(onClick = { subjectDialog = true }, label = { Text("+ Fach") }); AssistChip(onClick = { teacherDialog = true }, label = { Text("+ Lehrer") }) } }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AssistChip(onClick = { subjectDialog = true }, label = { Text("+ Fach") }); AssistChip(onClick = { teacherDialog = true }, label = { Text("+ Lehrer") }); AssistChip(onClick = { vm.exportCsv { csv -> context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_TEXT, csv) }, "Noten als CSV teilen")) } }, label = { Text("CSV") }) } }
             if (state.subjects.isEmpty()) item { EmptyState("Noch keine Fächer", "Lege dein erstes Fach an, um Noten zu sammeln.") }
             items(state.subjects, key = { it.id }) { subject -> SubjectCard(subject, openSubject) }
             item { Spacer(Modifier.height(32.dp)) }
