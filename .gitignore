@@ -6,3 +6,4 @@ build/
 .idea/
 captures/
 *.hprof
+hs_err_pid*.log
