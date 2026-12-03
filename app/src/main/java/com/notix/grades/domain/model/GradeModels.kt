@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 /** Categories of school work that can receive a grade. */
 enum class GradeType(val label: String) {
-    EXAM("Klausur"), ORAL("Mündlich"), PRACTICAL("Praktisch"), TEST("Test"), OTHER("Sonstiges")
+    EXAM("Klausur"), CLASSWORK("Klassenarbeit"), ORAL("Mündlich"), PRACTICAL("Praktisch"), PROJECT("Projekt"), TEST("Test"), COMPETENCE("Kompetenzfeststellung"), OTHER("Sonstiges")
 }
 
 enum class GradeTendency(val symbol: String) {
@@ -65,7 +65,10 @@ data class Subject(
     val teachers: List<Teacher> = emptyList(),
     val average: Double? = null,
     val gradeCount: Int = 0,
-    val periodId: Long? = null
+    val periodId: Long? = null,
+    val learningField: String = "",
+    val competenceArea: String = "",
+    val subjectWeight: Float = 1f
 )
 data class Grade(
     val id: Long = 0,

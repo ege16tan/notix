@@ -19,7 +19,10 @@ data class SubjectEntity(
     val name: String,
     val abbreviation: String,
     val colorArgb: Long,
-    val periodId: Long? = null
+    val periodId: Long? = null,
+    val learningField: String = "",
+    val competenceArea: String = "",
+    val subjectWeight: Float = 1f
 )
 
 @Entity(tableName = "periods", indices = [Index("schoolYear"), Index("isActive")])
