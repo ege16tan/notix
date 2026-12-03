@@ -30,6 +30,12 @@ data class SubjectTeachersRow(
 
 @Dao
 interface NotixDao {
+    @Query("SELECT * FROM periods ORDER BY id") suspend fun getAllPeriods(): List<PeriodEntity>
+    @Query("SELECT * FROM subjects ORDER BY id") suspend fun getAllSubjects(): List<SubjectEntity>
+    @Query("SELECT * FROM grades ORDER BY id") suspend fun getAllGrades(): List<GradeEntity>
+    @Query("SELECT * FROM subject_teacher ORDER BY subjectId, teacherId") suspend fun getAllSubjectTeacherLinks(): List<SubjectTeacherCrossRef>
+    @Query("SELECT * FROM teachers ORDER BY id") suspend fun getAllTeachers(): List<TeacherEntity>
+
     @Query("SELECT * FROM periods ORDER BY isActive DESC, schoolYear DESC, id DESC")
     fun observePeriods(): Flow<List<PeriodEntity>>
 

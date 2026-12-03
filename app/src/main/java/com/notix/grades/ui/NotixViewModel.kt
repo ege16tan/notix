@@ -63,6 +63,7 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
         repository.saveGrade(Grade(id, subjectId, points, type, weight.coerceAtLeast(0.1f), date.ifBlank { LocalDate.now().toString() }, description, gradeValue))
     }
     fun deleteGrade(id: Long) = launch { repository.deleteGrade(id) }
+    fun exportJson(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repository.exportJson()) }
     private fun launch(block: suspend () -> Unit) = viewModelScope.launch { runCatching { block() }.onFailure { /* Preserve usable UI; errors are surfaced in screen dialogs. */ } }
 
     companion object {

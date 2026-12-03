@@ -69,10 +69,10 @@ SchoolYear
 - [x] Schuljahr und Halbjahr als Zeitraum anlegen
 - [x] Fächer, Lehrkräfte und Noten im aktiven Zeitraum filtern
 - [x] Prüfungsarten mit frei wählbarem Faktor speichern
-- [ ] Berechnung im Detail anzeigen: Werte, Faktoren und Ergebnis
+- [x] Berechnung im Detail anzeigen: Werte, Faktoren und Ergebnis
 - [x] deutsche Noten 1–6 mit Dezimalwerten und Plus-/Minus-Tendenzen
 - leere, fehlerhafte und abgeschlossene Zeiträume sauber behandeln
-- lokale JSON-Sicherung und Wiederherstellung
+- [x] lokaler JSON-Export; Wiederherstellung folgt mit dem Import-Assistenten
 
 ### P1 – Berufsschule BW
 
@@ -100,7 +100,7 @@ SchoolYear
 - Prüfungstermine und Erinnerungen
 - Stundenplan und Räume
 - Hausaufgaben und To-dos
-- PDF-, CSV- und JSON-Export
+- [x] JSON-Export; PDF- und CSV-Export folgen
 - verschlüsseltes Backup
 - optionaler Gerätewechsel ohne Konto
 - Widgets und Schnellzugriff zum Eintragen einer Note

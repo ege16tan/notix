@@ -4,6 +4,8 @@ import com.notix.grades.data.local.*
 import com.notix.grades.domain.model.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** UI-facing repository that maps Room rows into domain objects. */
 class NotixRepository(private val dao: NotixDao) {
@@ -35,6 +37,17 @@ class NotixRepository(private val dao: NotixDao) {
     suspend fun deleteSubject(id: Long) = dao.deleteSubject(id)
     suspend fun saveGrade(value: Grade) = dao.upsertGrade(value.toEntity())
     suspend fun deleteGrade(id: Long) = dao.deleteGrade(id)
+
+    suspend fun exportJson(): String {
+        val root = JSONObject()
+        root.put("format", "notix-backup-v1")
+        root.put("periods", JSONArray(dao.getAllPeriods().map { period -> JSONObject().apply { put("id", period.id); put("name", period.name); put("schoolYear", period.schoolYear); put("type", period.type); put("startDate", period.startDate); put("endDate", period.endDate); put("isActive", period.isActive); put("isClosed", period.isClosed) } }))
+        root.put("teachers", JSONArray(dao.getAllTeachers().map { teacher -> JSONObject().apply { put("id", teacher.id); put("name", teacher.name); put("abbreviation", teacher.abbreviation); put("note", teacher.note) } }))
+        root.put("subjects", JSONArray(dao.getAllSubjects().map { subject -> JSONObject().apply { put("id", subject.id); put("name", subject.name); put("abbreviation", subject.abbreviation); put("colorArgb", subject.colorArgb); put("periodId", subject.periodId) } }))
+        root.put("grades", JSONArray(dao.getAllGrades().map { grade -> JSONObject().apply { put("id", grade.id); put("subjectId", grade.subjectId); put("points", grade.points); put("gradeValue", grade.gradeValue); put("type", grade.type); put("weight", grade.weight); put("date", grade.date); put("description", grade.description) } }))
+        root.put("subjectTeachers", JSONArray(dao.getAllSubjectTeacherLinks().map { link -> JSONObject().apply { put("subjectId", link.subjectId); put("teacherId", link.teacherId) } }))
+        return root.toString(2)
+    }
 
     private fun TeacherEntity.toDomain() = Teacher(id, name, abbreviation, note)
     private fun Teacher.toEntity() = TeacherEntity(id, name.trim(), abbreviation.trim(), note.trim())

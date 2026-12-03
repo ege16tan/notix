@@ -1,5 +1,6 @@
 package com.notix.grades.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.notix.grades.domain.model.GradeType
@@ -83,10 +86,11 @@ fun NotixApp(viewModel: NotixViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DashboardScreen(state: NotixUiState, vm: NotixViewModel, openSubject: (Long) -> Unit, openTeachers: () -> Unit) {
+    val context = LocalContext.current
     var subjectDialog by remember { mutableStateOf(false) }
     var teacherDialog by remember { mutableStateOf(false) }
     var periodDialog by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text("Notix", fontWeight = FontWeight.Bold) }, actions = { IconButton(onClick = openTeachers) { Icon(Icons.Default.People, "Lehrer") }; IconButton(onClick = { vm.toggleDisplay() }) { Icon(Icons.Default.Settings, "Anzeige") } }) }, floatingActionButton = { ExtendedFloatingActionButton(onClick = { subjectDialog = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Fach hinzufügen") }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Notix", fontWeight = FontWeight.Bold) }, actions = { IconButton(onClick = openTeachers) { Icon(Icons.Default.People, "Lehrer") }; IconButton(onClick = { vm.toggleDisplay() }) { Icon(Icons.Default.Settings, "Anzeige") }; IconButton(onClick = { vm.exportJson { json -> context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_TEXT, json) }, "Notix-Backup teilen")) } }) { Icon(Icons.Default.Share, "Backup exportieren") } }) }, floatingActionButton = { ExtendedFloatingActionButton(onClick = { subjectDialog = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Fach hinzufügen") }) }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,15 +137,39 @@ private fun SubjectCard(subject: Subject, open: (Long) -> Unit) {
 private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewModel, back: () -> Unit) {
     val subject = state.subjects.firstOrNull { it.id == id }
     var gradeDialog by remember { mutableStateOf(false) }
+    var calculationDialog by remember { mutableStateOf(false) }
     LaunchedEffect(id) { vm.selectSubject(id) }
     Scaffold(topBar = { TopAppBar(title = { Text(subject?.name ?: "Fach") }, navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }, actions = { IconButton(onClick = { vm.deleteSubject(id); back() }) { Icon(Icons.Default.Delete, "Löschen") } }) }, floatingActionButton = { FloatingActionButton(onClick = { gradeDialog = true }) { Icon(Icons.Default.Add, "Note hinzufügen") } }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
-            Text(subject?.average?.let { if (state.showPoints) "Durchschnitt: %.2f Punkte".format(it) else "Durchschnitt: Note %.1f".format(BwGradeCalculator.pointsToGermanGrade(it)) } ?: "Noch keine Noten", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 18.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(subject?.average?.let { if (state.showPoints) "Durchschnitt: %.2f Punkte".format(it) else "Durchschnitt: Note %.1f".format(BwGradeCalculator.pointsToGermanGrade(it)) } ?: "Noch keine Noten", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(vertical = 18.dp))
+                TextButton(onClick = { calculationDialog = true }) { Text("Berechnung") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(selected = state.selectedType == null, onClick = { vm.selectType(null) }, label = { Text("Alle") }); GradeType.entries.forEach { type -> FilterChip(selected = state.selectedType == type, onClick = { vm.selectType(type) }, label = { Text(type.label) }) } }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) { items(state.visibleGrades, key = { it.id }) { grade -> Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(grade.description.ifBlank { grade.type.label }, fontWeight = FontWeight.SemiBold); Text("${grade.date} · ${grade.type.label}", style = MaterialTheme.typography.bodySmall) }; Text(if (state.showPoints) "${grade.points} P." else grade.gradeValue?.let { "%.1f".format(it) } ?: grade.level.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); IconButton(onClick = { vm.deleteGrade(grade.id) }) { Icon(Icons.Default.Delete, "Löschen") } } } } }
         }
     }
     if (gradeDialog) GradeEditor(id, state.showPoints, { points, type, weight, date, desc, gradeValue -> vm.saveGrade(0, id, points, type, weight, date, desc, gradeValue); gradeDialog = false }, { gradeDialog = false })
+    if (calculationDialog) CalculationDialog(state.visibleGrades, { calculationDialog = false })
+}
+
+@Composable
+private fun CalculationDialog(grades: List<com.notix.grades.domain.model.Grade>, close: () -> Unit) {
+    val totalWeight = grades.sumOf { it.weight.toDouble() }
+    val weightedPoints = grades.sumOf { it.points.toDouble() * it.weight.toDouble() }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Berechnung nachvollziehen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                grades.forEach { grade -> Text("${grade.points} P. × ${"%.1f".format(grade.weight)} = ${"%.1f".format(grade.points * grade.weight)}") }
+                Text("Gewicht gesamt: ${"%.1f".format(totalWeight)}", fontWeight = FontWeight.SemiBold)
+                Text("Gewichtete Punkte: ${"%.1f".format(weightedPoints)}", fontWeight = FontWeight.SemiBold)
+                Text(if (totalWeight > 0) "Ergebnis: ${"%.2f".format(weightedPoints / totalWeight)} Punkte" else "Noch keine gewichtete Note")
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text("Schließen") } }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
