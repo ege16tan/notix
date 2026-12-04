@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
@@ -86,6 +89,7 @@ private fun currentSchoolYear(): String {
 private sealed interface Screen {
     data object Dashboard : Screen
     data class SubjectDetail(val id: Long) : Screen
+    data class GradeEntry(val subjectId: Long) : Screen
     data object Teachers : Screen
 }
 
@@ -95,7 +99,8 @@ fun NotixApp(viewModel: NotixViewModel) {
     var screen by remember { mutableStateOf<Screen>(Screen.Dashboard) }
     when (val current = screen) {
         Screen.Dashboard -> DashboardScreen(state, viewModel, { screen = Screen.SubjectDetail(it) }, { screen = Screen.Teachers })
-        is Screen.SubjectDetail -> SubjectDetailScreen(current.id, state, viewModel) { screen = Screen.Dashboard }
+        is Screen.SubjectDetail -> SubjectDetailScreen(current.id, state, viewModel, { screen = Screen.GradeEntry(current.id) }) { screen = Screen.Dashboard }
+        is Screen.GradeEntry -> GradeEntryScreen(current.subjectId, state, viewModel) { screen = Screen.SubjectDetail(current.subjectId) }
         Screen.Teachers -> TeachersScreen(state, viewModel) { screen = Screen.Dashboard }
     }
 }
@@ -207,14 +212,13 @@ private fun SubjectCard(subject: Subject, open: (Long) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewModel, back: () -> Unit) {
+private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewModel, openGrade: () -> Unit, back: () -> Unit) {
     val subject = state.subjects.firstOrNull { it.id == id }
-    var gradeDialog by remember { mutableStateOf(false) }
     var calculationDialog by remember { mutableStateOf(false) }
     var targetDialog by remember { mutableStateOf(false) }
     var targetText by remember { mutableStateOf("10") }
     LaunchedEffect(id) { vm.selectSubject(id) }
-    Scaffold(topBar = { TopAppBar(title = { Text(subject?.name ?: "Fach") }, navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }, actions = { IconButton(onClick = { vm.deleteSubject(id); back() }) { Icon(Icons.Default.Delete, "Löschen") } }) }, floatingActionButton = { FloatingActionButton(onClick = { gradeDialog = true }) { Icon(Icons.Default.Add, "Note hinzufügen") } }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text(subject?.name ?: "Fach") }, navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }, actions = { IconButton(onClick = { vm.deleteSubject(id); back() }) { Icon(Icons.Default.Delete, "Löschen") } }) }, floatingActionButton = { FloatingActionButton(onClick = openGrade) { Icon(Icons.Default.Add, "Note hinzufügen") } }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(subject?.average?.let { "Durchschnitt: Note ${formatGrade(it)}" } ?: "Noch keine Noten", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(vertical = 18.dp))
@@ -233,7 +237,6 @@ private fun SubjectDetailScreen(id: Long, state: NotixUiState, vm: NotixViewMode
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) { items(state.visibleGrades, key = { it.id }) { grade -> Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(grade.description.ifBlank { grade.type.label }, fontWeight = FontWeight.SemiBold); Text("${grade.date} · ${grade.type.label}", style = MaterialTheme.typography.bodySmall) }; Text(formatGrade(grade.effectiveGrade), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); IconButton(onClick = { vm.deleteGrade(grade.id) }) { Icon(Icons.Default.Delete, "Löschen") } } } } }
         }
     }
-    if (gradeDialog) GradeEditor({ grade, type, weight, desc -> vm.saveGrade(0, id, grade, type, weight, LocalDate.now().toString(), desc); gradeDialog = false }, { gradeDialog = false })
     if (calculationDialog) CalculationDialog(state.visibleGrades, { calculationDialog = false })
     if (targetDialog) TargetDialog(state.visibleGrades, targetText, { targetText = it }, { targetDialog = false })
 }
@@ -338,26 +341,57 @@ private fun PeriodEditor(save: (String, String, PeriodType) -> Unit, close: () -
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GradeEditor(save: (Double, GradeType, Float, String) -> Unit, close: () -> Unit) {
+private fun GradeEntryScreen(subjectId: Long, state: NotixUiState, vm: NotixViewModel, back: () -> Unit) {
+    val subject = state.subjects.firstOrNull { it.id == subjectId }
     var step by remember { mutableStateOf(0) }
     var gradeText by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf<GradeType?>(null) }
     var weight by remember { mutableStateOf("1,0") }
     var description by remember { mutableStateOf("") }
     val grade = gradeText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 1.0..6.0 }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(if (step == 0) "Note eintragen" else "Notenart auswählen") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (step == 0) {
-                    Text("Trage deine deutsche Note ein. Ganze und Dezimalnoten sind möglich.", style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(value = gradeText, onValueChange = { gradeText = it }, label = { Text("Note (1–6)") }, placeholder = { Text("z. B. 2 oder 2,3") }, singleLine = true, isError = gradeText.isNotBlank() && grade == null, modifier = Modifier.fillMaxWidth())
-                    Text("Beispiele: 1 · 2,3 · 4,75", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("Welche Art von Leistung möchtest du hinzufügen?", style = MaterialTheme.typography.bodyMedium)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val parsedWeight = weight.replace(',', '.').toFloatOrNull()?.takeIf { it > 0 }
+    val accent = subject?.color?.color ?: MaterialTheme.colorScheme.primary
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Note hinzufügen", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } }
+            )
+        }
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("Erstelle", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (step == 0) "Note." else "Leistung.", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+            Text(if (step == 0) "Pflichtangabe" else "Prüfungsart und Details", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                Column {
+                    SelectionRow("Fach", subject?.name ?: "Fach", accent, enabled = false)
+                    if (step == 1) {
+                        SelectionRow("Note", grade?.let(::formatGrade) ?: "Nicht eingetragen", accent, enabled = false)
+                    }
+                }
+            }
+
+            if (step == 0) {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Deutsche Note", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(value = gradeText, onValueChange = { gradeText = it }, label = { Text("Note (1–6)") }, placeholder = { Text("z. B. 2 oder 2,3") }, singleLine = true, isError = gradeText.isNotBlank() && grade == null, modifier = Modifier.fillMaxWidth())
+                        Text("Ganze und Dezimalnoten sind möglich.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Button(onClick = { step = 1 }, enabled = grade != null, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp)) { Text("Weiter", style = MaterialTheme.typography.titleMedium) }
+            } else {
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Prüfungsart", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         GradeType.entries.chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { candidate ->
@@ -366,18 +400,28 @@ private fun GradeEditor(save: (Double, GradeType, Float, String) -> Unit, close:
                             }
                         }
                     }
-                    OutlinedTextField(value = weight, onValueChange = { weight = it }, label = { Text("Gewicht") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Beschreibung (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
+                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = weight, onValueChange = { weight = it }, label = { Text("Gewichtung") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Beschreibung (optional)") }, placeholder = { Text("z. B. Kapitel 3") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                Button(onClick = { selectedType?.let { vm.saveGrade(0, subjectId, grade!!, it, parsedWeight ?: 1f, LocalDate.now().toString(), description); back() } }, enabled = selectedType != null && parsedWeight != null, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp)) { Text("Speichern", style = MaterialTheme.typography.titleMedium) }
+                TextButton(onClick = { step = 0 }, modifier = Modifier.fillMaxWidth()) { Text("Zurück zur Note") }
             }
-        },
-        confirmButton = {
-            if (step == 0) {
-                Button(onClick = { step = 1 }, enabled = grade != null) { Text("Weiter") }
-            } else {
-                Button(onClick = { selectedType?.let { save(grade!!, it, weight.replace(',', '.').toFloatOrNull() ?: 1f, description) } }, enabled = selectedType != null && weight.replace(',', '.').toFloatOrNull()?.let { it > 0 } == true) { Text("Note speichern") }
-            }
-        },
-        dismissButton = { TextButton(onClick = { if (step == 0) close() else step = 0 }) { Text(if (step == 0) "Abbrechen" else "Zurück") } }
-    )
+        }
+    }
+}
+
+@Composable
+private fun SelectionRow(label: String, value: String, accent: Color, enabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(accent))
+        if (enabled) Icon(Icons.Default.ChevronRight, "Auswählen", modifier = Modifier.padding(start = 8.dp))
+    }
 }
