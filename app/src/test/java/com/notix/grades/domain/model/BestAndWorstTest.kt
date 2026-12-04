@@ -33,9 +33,11 @@ class BestAndWorstTest {
             subject(3, "Englisch", 5.0)
         ))
         assertEquals("Deutsch", result.best?.name)
-        assertEquals(12.0, result.best?.average, 0.001)
+        assertNotNull(result.best?.average)
+        assertEquals(12.0, result.best!!.average!!, 0.001)
         assertEquals("Englisch", result.worst?.name)
-        assertEquals(5.0, result.worst?.average, 0.001)
+        assertNotNull(result.worst?.average)
+        assertEquals(5.0, result.worst!!.average!!, 0.001)
     }
 
     @Test

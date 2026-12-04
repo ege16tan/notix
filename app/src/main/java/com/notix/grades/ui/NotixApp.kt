@@ -60,7 +60,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.notix.grades.domain.model.GradeType
 import com.notix.grades.domain.model.GradeLevel
 import com.notix.grades.domain.model.BwGradeCalculator
@@ -151,20 +152,20 @@ private fun BestWorstCard(best: Subject, worst: Subject, showPoints: Boolean) {
         Column(Modifier.padding(16.dp)) {
             Text("Bestes & schwierigstes Fach", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SubjectExtremeCard(subject = best, label = "Bestes", isBest = true, showPoints = showPoints)
-                SubjectExtremeCard(subject = worst, label = "Schwierigstes", isBest = false, showPoints = showPoints)
+                SubjectExtremeCard(subject = best, label = "Bestes", isBest = true, showPoints = showPoints, modifier = Modifier.weight(1f))
+                SubjectExtremeCard(subject = worst, label = "Schwierigstes", isBest = false, showPoints = showPoints, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun SubjectExtremeCard(subject: Subject, label: String, isBest: Boolean, showPoints: Boolean) {
-    Card(Modifier.weight(1f).fillMaxHeight(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = if (isBest) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer)) {
+private fun SubjectExtremeCard(subject: Subject, label: String, isBest: Boolean, showPoints: Boolean, modifier: Modifier = Modifier) {
+    Card(modifier.fillMaxHeight(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = if (isBest) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(subject.color.color))
             Text(label, style = MaterialTheme.typography.labelMedium, color = if (isBest) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer)
-            Text(subject.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subject.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subject.average?.let { if (showPoints) "%.1f P.".format(it) else "Note %.1f".format(BwGradeCalculator.pointsToGermanGrade(it)) } ?: "—", style = MaterialTheme.typography.bodyMedium, color = if (isBest) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer)
         }
     }
@@ -192,7 +193,7 @@ private fun SubjectCard(subject: Subject, open: (Long) -> Unit) {
     Card(Modifier.fillMaxWidth().clickable { open(subject.id) }, shape = RoundedCornerShape(22.dp)) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(subject.color.color))
-            Column(Modifier.weight(1f).padding(start = 14.dp)) { Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(subject.teachers.joinToString { it.abbreviation.ifBlank { it.name } }.ifBlank { "Keine Lehrkraft" }, style = MaterialTheme.typography.bodySmall) }
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp)) { Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(subject.teachers.joinToString { it.abbreviation.ifBlank { it.name } }.ifBlank { "Keine Lehrkraft" }, style = MaterialTheme.typography.bodySmall) }
             Text(subject.average?.let { "%.2f".format(it) } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
@@ -332,5 +333,5 @@ private fun PeriodEditor(save: (String, String, PeriodType) -> Unit, close: () -
 @Composable
 private fun GradeEditor(subjectId: Long, showPoints: Boolean, save: (Int, GradeType, Float, String, String, Double?) -> Unit, close: () -> Unit) {
     var points by remember { mutableStateOf(10f) }; var type by remember { mutableStateOf(GradeType.EXAM) }; var weight by remember { mutableStateOf("1.0") }; var description by remember { mutableStateOf("") }; var gradeText by remember { mutableStateOf("2.0") }
-    AlertDialog(onDismissRequest = close, title = { Text("Note hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(if (showPoints) "${points.toInt()} Punkte" else "Deutsche Note", style = MaterialTheme.typography.titleMedium); if (showPoints) { androidx.compose.material3.Slider(points, { points = it }, valueRange = 0f..15f, steps = 14) } else { OutlinedTextField(gradeText, { gradeText = it }, label = { Text("Dezimalnote 1,0–6,0") }); GradeLevel.entries.chunked(8).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { level -> FilterChip(selected = points.toInt() == level.points, onClick = { points = level.points.toFloat(); gradeText = "%.1f".format(BwGradeCalculator.pointsToGermanGrade(level.points.toDouble())) }, label = { Text(level.displayName) }) } } } }; Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { GradeType.entries.forEach { candidate -> FilterChip(selected = type == candidate, onClick = { type = candidate }, label = { Text(candidate.label) }) } }; OutlinedTextField(weight, { weight = it }, label = { Text("Gewicht") }); OutlinedTextField(description, { description = it }, label = { Text("Beschreibung") }) } }, confirmButton = { TextButton(onClick = { val gradeValue = if (showPoints) null else gradeText.toDoubleOrNull()?.takeIf { it in 1.0..6.0 }; val convertedPoints = gradeValue?.let(BwGradeCalculator::germanGradeToPoints) ?: kotlin.math.roundToInt(points); save(convertedPoints, type, weight.toFloatOrNull() ?: 1f, LocalDate.now().toString(), description, gradeValue) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
+    AlertDialog(onDismissRequest = close, title = { Text("Note hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(if (showPoints) "${points.toInt()} Punkte" else "Deutsche Note", style = MaterialTheme.typography.titleMedium); if (showPoints) { androidx.compose.material3.Slider(points, { points = it }, valueRange = 0f..15f, steps = 14) } else { OutlinedTextField(gradeText, { gradeText = it }, label = { Text("Dezimalnote 1,0–6,0") }); GradeLevel.entries.chunked(8).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { level -> FilterChip(selected = points.toInt() == level.points, onClick = { points = level.points.toFloat(); gradeText = "%.1f".format(BwGradeCalculator.pointsToGermanGrade(level.points.toDouble())) }, label = { Text(level.displayName) }) } } } }; Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { GradeType.entries.forEach { candidate -> FilterChip(selected = type == candidate, onClick = { type = candidate }, label = { Text(candidate.label) }) } }; OutlinedTextField(weight, { weight = it }, label = { Text("Gewicht") }); OutlinedTextField(description, { description = it }, label = { Text("Beschreibung") }) } }, confirmButton = { TextButton(onClick = { val gradeValue = if (showPoints) null else gradeText.toDoubleOrNull()?.takeIf { it in 1.0..6.0 };     val convertedPoints = gradeValue?.let(BwGradeCalculator::germanGradeToPoints) ?: (points + 0.5f).toInt(); save(convertedPoints, type, weight.toFloatOrNull() ?: 1f, LocalDate.now().toString(), description, gradeValue) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
 }

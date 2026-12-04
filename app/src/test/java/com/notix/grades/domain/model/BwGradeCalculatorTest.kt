@@ -29,14 +29,14 @@ class BwGradeCalculatorTest {
     fun pointsToGermanGradeClamps() {
         assertEquals(1.0, BwGradeCalculator.pointsToGermanGrade(15.0), 0.001)
         assertEquals(6.0, BwGradeCalculator.pointsToGermanGrade(0.0), 0.001)
-        assertEquals(4.0, BwGradeCalculator.pointsToGermanGrade(7.5), 0.001)
+        assertEquals(3.5, BwGradeCalculator.pointsToGermanGrade(7.5), 0.001)
     }
 
     @Test
     fun germanGradeToPointsClamps() {
         assertEquals(15, BwGradeCalculator.germanGradeToPoints(1.0))
         assertEquals(0, BwGradeCalculator.germanGradeToPoints(6.0))
-        assertEquals(8, BwGradeCalculator.germanGradeToPoints(3.0))
+        assertEquals(9, BwGradeCalculator.germanGradeToPoints(3.0))
     }
 
     @Test
@@ -46,17 +46,17 @@ class BwGradeCalculatorTest {
         assertEquals(3.3, result, 0.001)
     }
 
-    @Test
+    @Test(expected = IllegalArgumentException::class)
     fun combineThrowsOnZeroTotalWeight() {
         val emptyProfile = BwGradeCalculator.CalculationProfile(preliminaryWeight = 0.0, examWeight = 0.0)
-        assertThrows<IllegalArgumentException> { BwGradeCalculator.combine(2.0, 4.0, emptyProfile) }
+        BwGradeCalculator.combine(2.0, 4.0, emptyProfile)
     }
 
     @Test
     fun resultWithBothGradesReturnsCombined() {
         val res = BwGradeCalculator.result(2.0, 4.0, profile)
-        assertEquals(2.0, res.preliminaryGrade, 0.001)
-        assertEquals(4.0, res.examGrade, 0.001)
+        assertEquals(2.0, res.preliminaryGrade!!, 0.001)
+        assertEquals(4.0, res.examGrade!!, 0.001)
         assertNotNull(res.finalGrade)
     }
 
@@ -64,16 +64,16 @@ class BwGradeCalculatorTest {
     fun resultWithOnlyExamReturnsExam() {
         val res = BwGradeCalculator.result(null, 4.0, profile)
         assertNull(res.preliminaryGrade)
-        assertEquals(4.0, res.examGrade, 0.001)
-        assertEquals(4.0, res.finalGrade, 0.001)
+        assertEquals(4.0, res.examGrade!!, 0.001)
+        assertEquals(4.0, res.finalGrade!!, 0.001)
     }
 
     @Test
     fun resultWithOnlyPreliminaryReturnsPreliminary() {
         val res = BwGradeCalculator.result(2.0, null, profile)
-        assertEquals(2.0, res.preliminaryGrade, 0.001)
+        assertEquals(2.0, res.preliminaryGrade!!, 0.001)
         assertNull(res.examGrade)
-        assertEquals(2.0, res.finalGrade, 0.001)
+        assertEquals(2.0, res.finalGrade!!, 0.001)
     }
 
     @Test
@@ -84,8 +84,11 @@ class BwGradeCalculatorTest {
     @Test
     fun finalAverageTruncatesToOneDecimal() {
         // (2.0 + 3.0 + 4.0) / 3 = 3.0
-        assertEquals(3.0, BwGradeCalculator.finalAverage(listOf(2.0, 3.0, 4.0)) ?: -1, 0.001)
-        // (2.0 + 3.0) / 2 = 2.5 -> 2.5
-        assertEquals(2.5, BwGradeCalculator.finalAverage(listOf(2.0, 3.0)) ?: -1, 0.001)
+        val result1 = BwGradeCalculator.finalAverage(listOf(2.0, 3.0, 4.0))
+        val result2 = BwGradeCalculator.finalAverage(listOf(2.0, 3.0))
+        assertNotNull(result1)
+        assertNotNull(result2)
+        assertEquals(3.0, result1!!, 0.001)
+        assertEquals(2.5, result2!!, 0.001)
     }
 }

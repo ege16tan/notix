@@ -23,8 +23,8 @@ object GradeAverages {
         val withAverage = subjects.filter { it.average != null }
         if (withAverage.isEmpty()) return BestAndWorst(null, null)
         return BestAndWorst(
-            best = withAverage.maxByOrNull { it.average },
-            worst = withAverage.minByOrNull { it.average }
+            best = withAverage.maxByOrNull { it.average!! },
+            worst = withAverage.minByOrNull { it.average!! }
         )
     }
 
