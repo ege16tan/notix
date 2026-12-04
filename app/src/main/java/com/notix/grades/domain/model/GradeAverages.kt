@@ -16,5 +16,17 @@ object GradeAverages {
         return (values.sum() / values.size).roundTwo()
     }
 
+    /** Returns the subject with the highest and the one with the lowest average (higher points = better). */
+    fun bestAndWorst(subjects: Iterable<Subject>): BestAndWorst {
+        val withAverage = subjects.filter { it.average != null }
+        if (withAverage.isEmpty()) return BestAndWorst(null, null)
+        return BestAndWorst(
+            best = withAverage.maxByOrNull { it.average },
+            worst = withAverage.minByOrNull { it.average }
+        )
+    }
+
+    data class BestAndWorst(val best: Subject?, val worst: Subject?)
+
     private fun Double.roundTwo(): Double = kotlin.math.round(this * 100.0) / 100.0
 }
