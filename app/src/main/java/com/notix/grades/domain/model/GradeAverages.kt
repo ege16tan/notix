@@ -9,11 +9,13 @@ object GradeAverages {
         return (selected.sumOf { it.points.toDouble() * it.weight.toDouble() } / weight).roundTwo()
     }
 
-    /** Averages subject averages equally so subjects contribute evenly to the dashboard. */
-    fun overall(subjects: Iterable<Double?>): Double? {
-        val values = subjects.filterNotNull()
-        if (values.isEmpty()) return null
-        return (values.sum() / values.size).roundTwo()
+    /** Averages subject averages weighted by subjectWeight so subjects contribute proportionally. */
+    fun overall(subjects: Iterable<Subject>): Double? {
+        val withAverage = subjects.filter { it.average != null }
+        if (withAverage.isEmpty()) return null
+        val totalWeight = withAverage.sumOf { it.subjectWeight.toDouble() }
+        if (totalWeight <= 0.0) return null
+        return (withAverage.sumOf { it.average!! * it.subjectWeight.toDouble() } / totalWeight).roundTwo()
     }
 
     /** Returns the subject with the highest and the one with the lowest average (higher points = better). */
@@ -24,6 +26,11 @@ object GradeAverages {
             best = withAverage.maxByOrNull { it.average },
             worst = withAverage.minByOrNull { it.average }
         )
+    }
+
+    /** Checks for subjects with no grades or too few grades (less than minCount). */
+    fun insufficientGrades(subjects: Iterable<Subject>, minCount: Int = 2): List<Subject> {
+        return subjects.filter { it.gradeCount < minCount }.toList()
     }
 
     data class BestAndWorst(val best: Subject?, val worst: Subject?)

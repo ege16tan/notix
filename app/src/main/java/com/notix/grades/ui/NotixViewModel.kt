@@ -22,7 +22,9 @@ data class NotixUiState(
     val error: String? = null
 ) {
     val visibleGrades: List<Grade> get() = grades.filter { selectedType == null || it.type == selectedType }
-    val average: Double? get() = GradeAverages.overall(subjects.map { it.average })
+    val average: Double? get() = GradeAverages.overall(subjects)
+    val bestAndWorst: GradeAverages.BestAndWorst get() = GradeAverages.bestAndWorst(subjects)
+    val insufficientGrades: List<Subject> get() = GradeAverages.insufficientGrades(subjects)
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -30,8 +32,15 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
     private val selectedSubject = MutableStateFlow<Long?>(null)
     private val selectedType = MutableStateFlow<GradeType?>(null)
     private val selectedPeriod = MutableStateFlow<Long?>(null)
-    private val showPoints = settings.showPoints
+    private val _showPoints = MutableStateFlow(true)
+    val showPoints: StateFlow<Boolean> = _showPoints
     private val grades = selectedSubject.flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.grades(id) }
+    
+    init {
+        viewModelScope.launch { settings.showPoints.collect { _showPoints.value = it } }
+        viewModelScope.launch { repository.ensureDefaultPeriod() }
+    }
+    
     private val content = combine(repository.subjects, repository.teachers, grades, selectedType, showPoints) { subjects, teachers, grades, type, points ->
         NotixUiState(subjects, teachers, grades, showPoints = points, selectedType = type, loading = false)
     }
@@ -51,7 +60,11 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
         repository.activatePeriod(id)
         selectedPeriod.value = id
     }
-    fun toggleDisplay() = viewModelScope.launch { settings.setShowPoints(!state.value.showPoints) }
+    fun toggleDisplay() = viewModelScope.launch { 
+        val newValue = !_showPoints.value
+        _showPoints.value = newValue
+        settings.setShowPoints(newValue)
+    }
     fun saveTeacher(id: Long, name: String, abbreviation: String, note: String) = launch { repository.saveTeacher(Teacher(id, name, abbreviation, note)) }
     fun deleteTeacher(id: Long) = launch { repository.deleteTeacher(id) }
     fun saveSubject(id: Long, name: String, abbreviation: String, color: SubjectColor, teacherIds: List<Long>, learningField: String = "", competenceArea: String = "", subjectWeight: Float = 1f) = launch {

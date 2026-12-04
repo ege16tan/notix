@@ -42,7 +42,7 @@ enum class GradeLevel(val points: Int, val displayName: String) {
     ;
 
     companion object {
-        fun fromPoints(points: Int): GradeLevel = entries.minBy { kotlin.math.abs(it.points - points.coerceIn(0, 15)) }
+        fun fromPoints(points: Int): GradeLevel = entries.minByOrNull { kotlin.math.abs(it.points - points.coerceIn(0, 15)) }!!
     }
 }
 
