@@ -68,6 +68,7 @@ import com.notix.grades.domain.model.BwGradeCalculator
 import com.notix.grades.domain.model.PeriodType
 import com.notix.grades.domain.model.Subject
 import com.notix.grades.domain.model.SubjectColor
+import com.notix.grades.domain.model.SubjectArea
 import java.time.LocalDate
 import java.time.Month
 
@@ -132,7 +133,7 @@ private fun DashboardScreen(state: NotixUiState, vm: NotixViewModel, openSubject
             item { Spacer(Modifier.height(32.dp)) }
         }
     }
-    if (subjectDialog) SubjectEditor(null, state.teachers, { name, abbr, color, teachers, learningField, competenceArea, weight -> vm.saveSubject(0, name, abbr, color, teachers, learningField, competenceArea, weight); subjectDialog = false }, { subjectDialog = false })
+    if (subjectDialog) SubjectEditor(null, state.teachers, { name, abbr, color, teachers, learningField, competenceArea, weight, subjectArea -> vm.saveSubject(0, name, abbr, color, teachers, learningField, competenceArea, weight, subjectArea); subjectDialog = false }, { subjectDialog = false })
     if (teacherDialog) TeacherEditor({ name, abbr, note -> vm.saveTeacher(0, name, abbr, note); teacherDialog = false }, { teacherDialog = false })
     if (periodDialog) PeriodEditor({ name, schoolYear, type -> vm.savePeriod(name, schoolYear, type); periodDialog = false }, { periodDialog = false })
 }
@@ -300,10 +301,11 @@ private fun TeacherEditor(save: (String, String, String) -> Unit, close: () -> U
 }
 
 @Composable
-private fun SubjectEditor(current: Subject?, teachers: List<com.notix.grades.domain.model.Teacher>, save: (String, String, SubjectColor, List<Long>, String, String, Float) -> Unit, close: () -> Unit) {
+private fun SubjectEditor(current: Subject?, teachers: List<com.notix.grades.domain.model.Teacher>, save: (String, String, SubjectColor, List<Long>, String, String, Float, SubjectArea) -> Unit, close: () -> Unit) {
     var name by remember { mutableStateOf(current?.name ?: "") }; var abbr by remember { mutableStateOf(current?.abbreviation ?: "") }; var color by remember { mutableStateOf(current?.color ?: SubjectColor.BLUE) }; var selected by remember { mutableStateOf(emptySet<Long>()) }
     var learningField by remember { mutableStateOf(current?.learningField ?: "") }; var competenceArea by remember { mutableStateOf(current?.competenceArea ?: "") }; var subjectWeight by remember { mutableStateOf(current?.subjectWeight?.toString() ?: "1.0") }
-    AlertDialog(onDismissRequest = close, title = { Text("Fach hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(name, { name = it }, label = { Text("Fachname") }); OutlinedTextField(abbr, { abbr = it }, label = { Text("Kürzel") }); OutlinedTextField(learningField, { learningField = it }, label = { Text("Lernfeld (optional)") }); OutlinedTextField(competenceArea, { competenceArea = it }, label = { Text("Kompetenzbereich (optional)") }); OutlinedTextField(subjectWeight, { subjectWeight = it }, label = { Text("Fachgewicht") }); Text("Farbe", style = MaterialTheme.typography.labelLarge); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SubjectColor.entries.take(6).forEach { c -> FilterChip(selected = color == c, onClick = { color = c }, label = { Text(c.label) }) } }; if (teachers.isNotEmpty()) { Text("Lehrkräfte", style = MaterialTheme.typography.labelLarge); teachers.forEach { teacher -> FilterChip(selected = teacher.id in selected, onClick = { selected = if (teacher.id in selected) selected - teacher.id else selected + teacher.id }, label = { Text(teacher.abbreviation.ifBlank { teacher.name }) }) } } } }, confirmButton = { TextButton(enabled = name.isNotBlank() && subjectWeight.toFloatOrNull()?.let { it > 0 } == true, onClick = { save(name, abbr, color, selected.toList(), learningField, competenceArea, subjectWeight.toFloatOrNull() ?: 1f) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
+    var subjectArea by remember { mutableStateOf(current?.subjectArea ?: SubjectArea.NONE) }
+    AlertDialog(onDismissRequest = close, title = { Text("Fach hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(name, { name = it }, label = { Text("Fachname") }); OutlinedTextField(abbr, { abbr = it }, label = { Text("Kürzel") }); OutlinedTextField(learningField, { learningField = it }, label = { Text("Lernfeld (optional)") }); OutlinedTextField(competenceArea, { competenceArea = it }, label = { Text("Kompetenzbereich (optional)") }); OutlinedTextField(subjectWeight, { subjectWeight = it }, label = { Text("Fachgewicht") }); Text("Farbe", style = MaterialTheme.typography.labelLarge); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SubjectColor.entries.take(6).forEach { c -> FilterChip(selected = color == c, onClick = { color = c }, label = { Text(c.label) }) } }; Text("Bereich", style = MaterialTheme.typography.labelLarge); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SubjectArea.entries.forEach { a -> FilterChip(selected = subjectArea == a, onClick = { subjectArea = a }, label = { Text(a.label) }) } }; if (teachers.isNotEmpty()) { Text("Lehrkräfte", style = MaterialTheme.typography.labelLarge); teachers.forEach { teacher -> FilterChip(selected = teacher.id in selected, onClick = { selected = if (teacher.id in selected) selected - teacher.id else selected + teacher.id }, label = { Text(teacher.abbreviation.ifBlank { teacher.name }) }) } } } }, confirmButton = { TextButton(enabled = name.isNotBlank() && subjectWeight.toFloatOrNull()?.let { it > 0 } == true, onClick = { save(name, abbr, color, selected.toList(), learningField, competenceArea, subjectWeight.toFloatOrNull() ?: 1f, subjectArea) }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = close) { Text("Abbrechen") } })
 }
 
 @Composable

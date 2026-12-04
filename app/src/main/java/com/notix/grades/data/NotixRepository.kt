@@ -17,7 +17,8 @@ class NotixRepository(private val dao: NotixDao) {
             val row = group.first()
             Subject(row.subjectId, row.name, row.abbreviation, colorFromArgb(row.colorArgb),
                 group.mapNotNull { r -> r.teacherId?.let(teacherById::get) }.distinctBy { it.id },
-                row.average, row.gradeCount, row.periodId, row.learningField, row.competenceArea, row.subjectWeight)
+                row.average, row.gradeCount, row.periodId, row.learningField, row.competenceArea, row.subjectWeight,
+                SubjectArea.entries.find { it.name == row.subjectArea } ?: SubjectArea.NONE)
         }
     }
 
@@ -43,7 +44,7 @@ class NotixRepository(private val dao: NotixDao) {
         root.put("format", "notix-backup-v1")
         root.put("periods", JSONArray(dao.getAllPeriods().map { period -> JSONObject().apply { put("id", period.id); put("name", period.name); put("schoolYear", period.schoolYear); put("type", period.type); put("startDate", period.startDate); put("endDate", period.endDate); put("isActive", period.isActive); put("isClosed", period.isClosed) } }))
         root.put("teachers", JSONArray(dao.getAllTeachers().map { teacher -> JSONObject().apply { put("id", teacher.id); put("name", teacher.name); put("abbreviation", teacher.abbreviation); put("note", teacher.note) } }))
-        root.put("subjects", JSONArray(dao.getAllSubjects().map { subject -> JSONObject().apply { put("id", subject.id); put("name", subject.name); put("abbreviation", subject.abbreviation); put("colorArgb", subject.colorArgb); put("periodId", subject.periodId); put("learningField", subject.learningField); put("competenceArea", subject.competenceArea); put("subjectWeight", subject.subjectWeight) } }))
+        root.put("subjects", JSONArray(dao.getAllSubjects().map { subject -> JSONObject().apply { put("id", subject.id); put("name", subject.name); put("abbreviation", subject.abbreviation); put("colorArgb", subject.colorArgb); put("periodId", subject.periodId); put("learningField", subject.learningField); put("competenceArea", subject.competenceArea); put("subjectWeight", subject.subjectWeight); put("subjectArea", subject.subjectArea) } }))
         root.put("grades", JSONArray(dao.getAllGrades().map { grade -> JSONObject().apply { put("id", grade.id); put("subjectId", grade.subjectId); put("points", grade.points); put("gradeValue", grade.gradeValue); put("type", grade.type); put("weight", grade.weight); put("date", grade.date); put("description", grade.description) } }))
         root.put("subjectTeachers", JSONArray(dao.getAllSubjectTeacherLinks().map { link -> JSONObject().apply { put("subjectId", link.subjectId); put("teacherId", link.teacherId) } }))
         return root.toString(2)
@@ -62,7 +63,7 @@ class NotixRepository(private val dao: NotixDao) {
 
     private fun TeacherEntity.toDomain() = Teacher(id, name, abbreviation, note)
     private fun Teacher.toEntity() = TeacherEntity(id, name.trim(), abbreviation.trim(), note.trim())
-    private fun Subject.toEntity() = SubjectEntity(id, name.trim(), abbreviation.trim(), color.argb, periodId, learningField.trim(), competenceArea.trim(), subjectWeight.coerceAtLeast(0.1f))
+    private fun Subject.toEntity() = SubjectEntity(id, name.trim(), abbreviation.trim(), color.argb, periodId, learningField.trim(), competenceArea.trim(), subjectWeight.coerceAtLeast(0.1f), subjectArea.name)
     private fun PeriodEntity.toDomain() = Period(id, name, schoolYear, PeriodType.entries.find { it.name == type } ?: PeriodType.SCHOOL_YEAR, startDate, endDate, isActive, isClosed)
     private fun Period.toEntity() = PeriodEntity(id, name.trim(), schoolYear.trim(), type.name, startDate, endDate, isActive, isClosed)
     private fun GradeEntity.toDomain() = Grade(id, subjectId, points.coerceIn(0, 15), GradeType.entries.find { it.name == type } ?: GradeType.OTHER, weight.coerceAtLeast(0.1f), date, description, gradeValue)

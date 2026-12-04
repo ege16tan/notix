@@ -22,7 +22,8 @@ data class SubjectEntity(
     val periodId: Long? = null,
     val learningField: String = "",
     val competenceArea: String = "",
-    val subjectWeight: Float = 1f
+    val subjectWeight: Float = 1f,
+    val subjectArea: String = "NONE"
 )
 
 @Entity(tableName = "periods", indices = [Index("schoolYear"), Index("isActive")])

@@ -67,9 +67,9 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
     }
     fun saveTeacher(id: Long, name: String, abbreviation: String, note: String) = launch { repository.saveTeacher(Teacher(id, name, abbreviation, note)) }
     fun deleteTeacher(id: Long) = launch { repository.deleteTeacher(id) }
-    fun saveSubject(id: Long, name: String, abbreviation: String, color: SubjectColor, teacherIds: List<Long>, learningField: String = "", competenceArea: String = "", subjectWeight: Float = 1f) = launch {
+    fun saveSubject(id: Long, name: String, abbreviation: String, color: SubjectColor, teacherIds: List<Long>, learningField: String = "", competenceArea: String = "", subjectWeight: Float = 1f, subjectArea: SubjectArea = SubjectArea.NONE) = launch {
         val periodId = state.value.selectedPeriodId ?: repository.ensureDefaultPeriod()
-        repository.saveSubject(Subject(id, name, abbreviation, color, periodId = periodId, learningField = learningField, competenceArea = competenceArea, subjectWeight = subjectWeight), teacherIds)
+        repository.saveSubject(Subject(id, name, abbreviation, color, periodId = periodId, learningField = learningField, competenceArea = competenceArea, subjectWeight = subjectWeight, subjectArea = subjectArea), teacherIds)
     }
     fun deleteSubject(id: Long) = launch { repository.deleteSubject(id); if (selectedSubject.value == id) selectedSubject.value = null }
     fun saveGrade(id: Long, subjectId: Long, points: Int, type: GradeType, weight: Float, date: String, description: String, gradeValue: Double? = null) = launch {

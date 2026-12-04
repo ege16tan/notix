@@ -23,6 +23,7 @@ data class SubjectTeachersRow(
     val learningField: String,
     val competenceArea: String,
     val subjectWeight: Float,
+    val subjectArea: String,
     val teacherId: Long?,
     val teacherName: String?,
     val teacherAbbreviation: String?,
@@ -63,7 +64,7 @@ interface NotixDao {
     @Upsert suspend fun upsertTeacher(teacher: TeacherEntity)
     @Query("DELETE FROM teachers WHERE id = :id") suspend fun deleteTeacher(id: Long)
 
-    @Query("SELECT s.id AS subjectId, s.name, s.abbreviation, s.colorArgb, s.periodId, s.learningField, s.competenceArea, s.subjectWeight, t.id AS teacherId, t.name AS teacherName, t.abbreviation AS teacherAbbreviation, t.note AS teacherNote, CASE WHEN SUM(g.weight) > 0 THEN SUM(g.points * g.weight) / SUM(g.weight) ELSE NULL END AS average, COUNT(g.id) AS gradeCount FROM subjects s LEFT JOIN subject_teacher st ON st.subjectId = s.id LEFT JOIN teachers t ON t.id = st.teacherId LEFT JOIN grades g ON g.subjectId = s.id GROUP BY s.id, t.id ORDER BY s.name COLLATE NOCASE")
+    @Query("SELECT s.id AS subjectId, s.name, s.abbreviation, s.colorArgb, s.periodId, s.learningField, s.competenceArea, s.subjectWeight, s.subjectArea, t.id AS teacherId, t.name AS teacherName, t.abbreviation AS teacherAbbreviation, t.note AS teacherNote, CASE WHEN SUM(g.weight) > 0 THEN SUM(g.points * g.weight) / SUM(g.weight) ELSE NULL END AS average, COUNT(g.id) AS gradeCount FROM subjects s LEFT JOIN subject_teacher st ON st.subjectId = s.id LEFT JOIN teachers t ON t.id = st.teacherId LEFT JOIN grades g ON g.subjectId = s.id GROUP BY s.id, t.id ORDER BY s.name COLLATE NOCASE")
     fun observeSubjectRows(): Flow<List<SubjectTeachersRow>>
 
     @Query("SELECT * FROM subjects WHERE id = :id") suspend fun getSubject(id: Long): SubjectEntity?
@@ -84,7 +85,7 @@ interface NotixDao {
     }
 }
 
-@Database(entities = [TeacherEntity::class, SubjectEntity::class, GradeEntity::class, SubjectTeacherCrossRef::class, PeriodEntity::class], version = 4, exportSchema = true)
+@Database(entities = [TeacherEntity::class, SubjectEntity::class, GradeEntity::class, SubjectTeacherCrossRef::class, PeriodEntity::class], version = 5, exportSchema = true)
 abstract class NotixDatabase : RoomDatabase() {
     abstract fun dao(): NotixDao
 
@@ -93,6 +94,7 @@ abstract class NotixDatabase : RoomDatabase() {
             .addMigrations(MIGRATION_1_2)
             .addMigrations(MIGRATION_2_3)
             .addMigrations(MIGRATION_3_4)
+            .addMigrations(MIGRATION_4_5)
             .build()
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -116,6 +118,12 @@ abstract class NotixDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE subjects ADD COLUMN learningField TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE subjects ADD COLUMN competenceArea TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE subjects ADD COLUMN subjectWeight REAL NOT NULL DEFAULT 1.0")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subjects ADD COLUMN subjectArea TEXT NOT NULL DEFAULT 'NONE'")
             }
         }
     }

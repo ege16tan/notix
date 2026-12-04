@@ -23,6 +23,10 @@ enum class PeriodType(val label: String) {
     SCHOOL_YEAR("Schuljahr"), SEMESTER("Halbjahr"), EXAM_PHASE("Abschlusszeitraum")
 }
 
+enum class SubjectArea(val label: String) {
+    MANDATORY("Pflichtbereich"), ELECTIVE("Wahlpflichtbereich"), ADDITIONAL("Zusatzqualifikation"), RELIGION("Religion"), NONE("—")
+}
+
 data class Period(
     val id: Long = 0,
     val name: String,
@@ -68,7 +72,8 @@ data class Subject(
     val periodId: Long? = null,
     val learningField: String = "",
     val competenceArea: String = "",
-    val subjectWeight: Float = 1f
+    val subjectWeight: Float = 1f,
+    val subjectArea: SubjectArea = SubjectArea.NONE
 )
 data class Grade(
     val id: Long = 0,
