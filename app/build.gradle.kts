@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -12,8 +14,8 @@ android {
         applicationId = "com.notix.grades"
         minSdk = 37
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
     }
 
     buildFeatures { compose = true }
@@ -25,10 +27,18 @@ android {
 
     signingConfigs {
         create("release") {
-            val storeFile = System.getenv("KEYSTORE_PATH")?.let { file(it) } ?: file("keystore.jks")
-            val storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            val keyAlias = System.getenv("KEY_ALIAS") ?: ""
-            val keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            val signingProperties = Properties().apply {
+                val propertiesFile = rootProject.file("app/keystore.properties")
+                if (propertiesFile.exists()) propertiesFile.inputStream().use(::load)
+            }
+            val storeFile = (System.getenv("KEYSTORE_PATH")
+                ?: signingProperties.getProperty("storeFile"))?.let { file(it) } ?: file("keystore.jks")
+            val storePassword = System.getenv("KEYSTORE_PASSWORD")
+                ?: signingProperties.getProperty("storePassword", "")
+            val keyAlias = System.getenv("KEY_ALIAS")
+                ?: signingProperties.getProperty("keyAlias", "")
+            val keyPassword = System.getenv("KEY_PASSWORD")
+                ?: signingProperties.getProperty("keyPassword", "")
             if (storeFile.exists() && storePassword.isNotBlank()) {
                 this.storeFile = storeFile
                 this.storePassword = storePassword

@@ -7,3 +7,5 @@ build/
 captures/
 *.hprof
 hs_err_pid*.log
+*.jks
+keystore.properties
