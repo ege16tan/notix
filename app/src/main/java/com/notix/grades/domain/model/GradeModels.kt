@@ -86,6 +86,8 @@ data class Grade(
     val gradeValue: Double? = null
 ) {
     val level: GradeLevel get() = GradeLevel.fromPoints(points)
+    /** The German grade used by the app. Older entries may only have points. */
+    val effectiveGrade: Double get() = gradeValue ?: BwGradeCalculator.pointsToGermanGrade(points.toDouble())
 }
 
 data class DashboardData(val subjects: List<Subject>, val teachers: List<Teacher>, val average: Double?)

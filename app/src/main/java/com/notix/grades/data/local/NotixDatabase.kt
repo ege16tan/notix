@@ -64,7 +64,7 @@ interface NotixDao {
     @Upsert suspend fun upsertTeacher(teacher: TeacherEntity)
     @Query("DELETE FROM teachers WHERE id = :id") suspend fun deleteTeacher(id: Long)
 
-    @Query("SELECT s.id AS subjectId, s.name, s.abbreviation, s.colorArgb, s.periodId, s.learningField, s.competenceArea, s.subjectWeight, s.subjectArea, t.id AS teacherId, t.name AS teacherName, t.abbreviation AS teacherAbbreviation, t.note AS teacherNote, CASE WHEN SUM(g.weight) > 0 THEN SUM(g.points * g.weight) / SUM(g.weight) ELSE NULL END AS average, COUNT(g.id) AS gradeCount FROM subjects s LEFT JOIN subject_teacher st ON st.subjectId = s.id LEFT JOIN teachers t ON t.id = st.teacherId LEFT JOIN grades g ON g.subjectId = s.id GROUP BY s.id, t.id ORDER BY s.name COLLATE NOCASE")
+    @Query("SELECT s.id AS subjectId, s.name, s.abbreviation, s.colorArgb, s.periodId, s.learningField, s.competenceArea, s.subjectWeight, s.subjectArea, t.id AS teacherId, t.name AS teacherName, t.abbreviation AS teacherAbbreviation, t.note AS teacherNote, CASE WHEN SUM(g.weight) > 0 THEN SUM(COALESCE(g.gradeValue, 6.0 - g.points / 3.0) * g.weight) / SUM(g.weight) ELSE NULL END AS average, COUNT(g.id) AS gradeCount FROM subjects s LEFT JOIN subject_teacher st ON st.subjectId = s.id LEFT JOIN teachers t ON t.id = st.teacherId LEFT JOIN grades g ON g.subjectId = s.id GROUP BY s.id, t.id ORDER BY s.name COLLATE NOCASE")
     fun observeSubjectRows(): Flow<List<SubjectTeachersRow>>
 
     @Query("SELECT * FROM subjects WHERE id = :id") suspend fun getSubject(id: Long): SubjectEntity?

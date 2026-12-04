@@ -17,7 +17,6 @@ data class NotixUiState(
     val periods: List<Period> = emptyList(),
     val selectedPeriodId: Long? = null,
     val loading: Boolean = true,
-    val showPoints: Boolean = true,
     val selectedType: GradeType? = null,
     val error: String? = null
 ) {
@@ -28,21 +27,18 @@ data class NotixUiState(
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class NotixViewModel(private val repository: NotixRepository, private val settings: com.notix.grades.data.SettingsRepository) : ViewModel() {
+class NotixViewModel(private val repository: NotixRepository) : ViewModel() {
     private val selectedSubject = MutableStateFlow<Long?>(null)
     private val selectedType = MutableStateFlow<GradeType?>(null)
     private val selectedPeriod = MutableStateFlow<Long?>(null)
-    private val _showPoints = MutableStateFlow(true)
-    val showPoints: StateFlow<Boolean> = _showPoints
     private val grades = selectedSubject.flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.grades(id) }
     
     init {
-        viewModelScope.launch { settings.showPoints.collect { _showPoints.value = it } }
         viewModelScope.launch { repository.ensureDefaultPeriod() }
     }
     
-    private val content = combine(repository.subjects, repository.teachers, grades, selectedType, showPoints) { subjects, teachers, grades, type, points ->
-        NotixUiState(subjects, teachers, grades, showPoints = points, selectedType = type, loading = false)
+    private val content = combine(repository.subjects, repository.teachers, grades, selectedType) { subjects, teachers, grades, type ->
+        NotixUiState(subjects, teachers, grades, selectedType = type, loading = false)
     }
     val state: StateFlow<NotixUiState> = combine(content, repository.periods, selectedPeriod) { base, periods, selected ->
         val activeId = selected ?: periods.firstOrNull { it.isActive }?.id
@@ -60,11 +56,6 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
         repository.activatePeriod(id)
         selectedPeriod.value = id
     }
-    fun toggleDisplay() = viewModelScope.launch { 
-        val newValue = !_showPoints.value
-        _showPoints.value = newValue
-        settings.setShowPoints(newValue)
-    }
     fun saveTeacher(id: Long, name: String, abbreviation: String, note: String) = launch { repository.saveTeacher(Teacher(id, name, abbreviation, note)) }
     fun deleteTeacher(id: Long) = launch { repository.deleteTeacher(id) }
     fun saveSubject(id: Long, name: String, abbreviation: String, color: SubjectColor, teacherIds: List<Long>, learningField: String = "", competenceArea: String = "", subjectWeight: Float = 1f, subjectArea: SubjectArea = SubjectArea.NONE) = launch {
@@ -72,8 +63,9 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
         repository.saveSubject(Subject(id, name, abbreviation, color, periodId = periodId, learningField = learningField, competenceArea = competenceArea, subjectWeight = subjectWeight, subjectArea = subjectArea), teacherIds)
     }
     fun deleteSubject(id: Long) = launch { repository.deleteSubject(id); if (selectedSubject.value == id) selectedSubject.value = null }
-    fun saveGrade(id: Long, subjectId: Long, points: Int, type: GradeType, weight: Float, date: String, description: String, gradeValue: Double? = null) = launch {
-        repository.saveGrade(Grade(id, subjectId, points, type, weight.coerceAtLeast(0.1f), date.ifBlank { LocalDate.now().toString() }, description, gradeValue))
+    fun saveGrade(id: Long, subjectId: Long, gradeValue: Double, type: GradeType, weight: Float, date: String, description: String) = launch {
+        val normalized = gradeValue.coerceIn(1.0, 6.0)
+        repository.saveGrade(Grade(id, subjectId, BwGradeCalculator.germanGradeToPoints(normalized), type, weight.coerceAtLeast(0.1f), date.ifBlank { LocalDate.now().toString() }, description, normalized))
     }
     fun deleteGrade(id: Long) = launch { repository.deleteGrade(id) }
     fun exportJson(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repository.exportJson()) }
@@ -83,7 +75,7 @@ class NotixViewModel(private val repository: NotixRepository, private val settin
     companion object {
         fun factory(app: NotixApplication) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = NotixViewModel(app.repository, app.settings) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = NotixViewModel(app.repository) as T
         }
     }
 }

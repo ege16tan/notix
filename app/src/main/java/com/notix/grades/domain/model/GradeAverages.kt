@@ -6,7 +6,7 @@ object GradeAverages {
         val selected = grades.filter { type == null || it.type == type }
         val weight = selected.sumOf { it.weight.toDouble() }
         if (weight <= 0.0) return null
-        return (selected.sumOf { it.points.toDouble() * it.weight.toDouble() } / weight).roundTwo()
+        return (selected.sumOf { it.effectiveGrade * it.weight.toDouble() } / weight).roundTwo()
     }
 
     /** Averages subject averages weighted by subjectWeight so subjects contribute proportionally. */
@@ -18,7 +18,7 @@ object GradeAverages {
         return (withAverage.sumOf { it.average!! * it.subjectWeight.toDouble() } / totalWeight).roundTwo()
     }
 
-    /** Returns the subject with the highest and the one with the lowest average (higher points = better). */
+    /** Returns the subject with the highest and the one with the lowest average. */
     fun bestAndWorst(subjects: Iterable<Subject>): BestAndWorst {
         val withAverage = subjects.filter { it.average != null }
         if (withAverage.isEmpty()) return BestAndWorst(null, null)

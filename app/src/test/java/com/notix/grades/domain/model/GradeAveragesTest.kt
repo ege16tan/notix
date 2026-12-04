@@ -5,8 +5,8 @@ import org.junit.Assert.*
 
 class GradeAveragesTest {
 
-    private fun grade(points: Int, weight: Float = 1f, type: GradeType = GradeType.EXAM): Grade =
-        Grade(id = 0, subjectId = 1, points = points, type = type, weight = weight, date = "2026-01-01", description = "")
+    private fun grade(value: Double, weight: Float = 1f, type: GradeType = GradeType.EXAM): Grade =
+        Grade(id = 0, subjectId = 1, points = 0, type = type, weight = weight, date = "2026-01-01", description = "", gradeValue = value)
 
     private fun subject(id: Long, name: String, average: Double?, gradeCount: Int = 0, weight: Float = 1f): Subject =
         Subject(id = id, name = name, average = average, gradeCount = gradeCount, subjectWeight = weight)
@@ -18,55 +18,54 @@ class GradeAveragesTest {
 
     @Test
     fun calculateReturnsNullWhenAllWeightsAreZero() {
-        assertNull(GradeAverages.calculate(listOf(grade(10, weight = 0f))))
+        assertNull(GradeAverages.calculate(listOf(grade(10.0, weight = 0f))))
     }
 
     @Test
     fun calculateSingleGrade() {
-        val result = GradeAverages.calculate(listOf(grade(10)))
+        val result = GradeAverages.calculate(listOf(grade(2.0)))
         assertNotNull(result)
-        assertEquals(10.0, result!!, 0.001)
+        assertEquals(2.0, result!!, 0.001)
     }
 
     @Test
     fun calculateWeightedAverage() {
         val grades = listOf(
-            grade(10, weight = 2f),
-            grade(4, weight = 1f)
+            grade(2.0, weight = 2f),
+            grade(4.0, weight = 1f)
         )
-        // (10*2 + 4*1) / 3 = 24/3 = 8
+        // (2*2 + 4*1) / 3 = 8/3 = 2.67
         val result = GradeAverages.calculate(grades)
         assertNotNull(result)
-        assertEquals(8.0, result!!, 0.001)
+        assertEquals(2.67, result!!, 0.001)
     }
 
     @Test
     fun calculateFiltersByType() {
         val grades = listOf(
-            grade(10, type = GradeType.EXAM),
-            grade(4, type = GradeType.ORAL)
+            grade(2.0, type = GradeType.EXAM),
+            grade(4.0, type = GradeType.ORAL)
         )
         val examResult = GradeAverages.calculate(grades, type = GradeType.EXAM)
         val oralResult = GradeAverages.calculate(grades, type = GradeType.ORAL)
         assertNotNull(examResult)
         assertNotNull(oralResult)
-        assertEquals(10.0, examResult!!, 0.001)
+        assertEquals(2.0, examResult!!, 0.001)
         assertEquals(4.0, oralResult!!, 0.001)
     }
 
     @Test
     fun calculateRoundsToTwoDecimals() {
-        // weight=1, points=1 -> 1.0
-        val grades = listOf(grade(1, weight = 1f))
+        val grades = listOf(grade(1.0, weight = 1f))
         val result = GradeAverages.calculate(grades)
         assertNotNull(result)
         assertEquals(1.0, result!!, 0.001)
         
-        // Test rounding: 10/3 = 3.333... -> 3.33
-        val grades2 = listOf(grade(10, weight = 3f))
+        // A single weighted grade remains unchanged.
+        val grades2 = listOf(grade(3.33, weight = 3f))
         val result2 = GradeAverages.calculate(grades2)
         assertNotNull(result2)
-        assertEquals(10.0, result2!!, 0.001) // weighted average with single grade is just the grade value
+        assertEquals(3.33, result2!!, 0.001)
     }
 
     @Test
