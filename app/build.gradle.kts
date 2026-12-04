@@ -12,8 +12,8 @@ android {
         applicationId = "com.notix.grades"
         minSdk = 37
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildFeatures { compose = true }
@@ -30,10 +30,10 @@ android {
             val keyAlias = System.getenv("KEY_ALIAS") ?: ""
             val keyPassword = System.getenv("KEY_PASSWORD") ?: ""
             if (storeFile.exists() && storePassword.isNotBlank()) {
-                storeFile = storeFile
-                storePassword = storePassword
-                keyAlias = keyAlias
-                keyPassword = keyPassword
+                this.storeFile = storeFile
+                this.storePassword = storePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
             }
         }
     }
